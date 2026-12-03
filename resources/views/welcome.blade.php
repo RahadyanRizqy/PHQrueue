@@ -14,7 +14,7 @@
         Pelita Hati School
     </p> -->
     <p class="text-slate-600 text-base sm:text-lg mb-8">
-        Silahkan daftar akun wali murid sebelum hari pengambilan rapor, kemudian login di hari pengambilan rapor untuk memindai QR Code kelas dan mendapatkan Queue Card antrean Anda.
+        Silahkan daftar akun wali murid sebelum hari pengambilan rapor, kemudian login di hari pengambilan rapor untuk memindai QR Code kelas dan mendapatkan Queue Card antrean Anda ☺️🙏.
     </p>
 
     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 max-w-xl mx-auto text-left">
