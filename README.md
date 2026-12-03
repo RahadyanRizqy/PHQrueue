@@ -1,0 +1,135 @@
+# PHQrueue — Pelita Hati QR Queue
+
+Aplikasi web berbasis **Laravel** untuk sistem antrean pengambilan rapor wali murid **Pelita Hati School** menggunakan validasi **QR Code per kelas**.
+
+---
+
+## Ringkasan Alur Sistem
+
+1. **Hingga H-1 Raportan (Pendaftaran Wali Murid)**
+   - Wali murid mendaftar melalui `/register` (Nama Wali Murid, Nama Siswa, Kelas, No. HP, Email, dan Password min. 6 karakter).
+   - Data pendaftaran **hanya** disimpan pada tabel `parents` — tabel `queues` tetap kosong sampai hari raportan.
+2. **Hari Raportan (Login & Scan QR Kelas)**
+   - Wali murid login melalui `/login`, lalu menekan tombol **Scan QR** (kamera browser via `html5-qrcode`), mengambil **Foto QR** (fallback kamera HP tanpa HTTPS), atau memasukkan `class_code` manual.
+   - Sistem mencocokkan `class.id` dari QR Code yang dipindai dengan `class_id` akun wali murid.
+   - Jika valid, sistem menerbitkan nomor antrean **2 digit** berurutan per kelas (`01`, `02`, `03`, dst.) secara aman terhadap *race condition* (`DB::transaction` + `lockForUpdate()`), bersifat idempoten jika dipindai ulang, serta menghasilkan gambar **Queue Card PNG** siap unduh.
+3. **Dasbor Admin Full Authority (`/admin/login`)**
+   - Guard autentikasi terpisah (`admin` vs `parent`).
+   - **Kelola Akun Wali Murid**: tambah, cari, edit, reset password langsung tanpa kirim email verifikasi, hapus satuan, hapus terpilih, hingga *bulk* hapus semua wali murid.
+   - **Kelola 14 Kelas & QR Code**: preview QR berlogo Pelita Hati, unduh PNG QR ukuran `1080x1080`, cetak poster QR, ubah atau regenerasi `class_code`.
+   - **Kelola & Modifikasi Antrean**: tambah antrean manual, filter per kelas, edit nomor antrean (validasi anti-duplikat + sinkronisasi ulang PNG Queue Card otomatis), dan hapus antrean.
+
+---
+
+## Fitur Utama
+
+- **14 Kelas Resmi (Seeder)**: `1A`, `1B`, `1C`, `2A`, `2B`, `3A`, `3B`, `3C`, `4A`, `4B`, `5A`, `5B`, `6A`, `6B` dengan `class_code` unik masing-masing.
+- **Anti-Salah Kelas**: Pencocokan berbasis integer `class.id === auth('parent')->user()->class_id`. QR kelas lain ditolak dengan pesan: *"Salah kelas — silakan scan QR code kelas yang sesuai"*.
+- **Queue Card PNG Otomatis**: Dirender server-side dengan PHP GD + FreeType lengkap dengan label `Pelita Hati School`, `Queue Card`, nomor 2 digit besar, `CLASS – [nama_kelas]`, serta nama `Parent` dan `Student`.
+- **Custom QR Code Berlogo (`1080x1080` PNG)**: Menggunakan Error Correction Level `H` (30%) dengan logo Pelita Hati tertanam di tengah QR Code dan tetap 100% akurat dibaca.
+- **Aset Lokal (Siap Jaringan Sekolah)**: Tailwind CSS v4 & `html5-qrcode` ter-bundle lokal via **Bun + Vite** tanpa ketergantungan CDN eksternal.
+
+---
+
+## Stack Teknologi
+
+- **Backend**: Laravel 13 (PHP 8.3+, ekstensi `gd` + FreeType, `pdo_mysql`)
+- **Database**: MySQL 8 (Laragon)
+- **Frontend**: Blade, Tailwind CSS v4, Vite, Bun, `html5-qrcode`
+- **QR Code Generator**: `chillerlan/php-qrcode` (GD PNG + ECC Level H)
+
+---
+
+## Struktur Tabel Utama
+
+| Tabel | Kolom Utama | Catatan |
+|---|---|---|
+| `admins` | `id`, `name`, `email`, `password` | Autentikasi guard `admin` |
+| `classes` | `id`, `class_name`, `class_code` | 14 kelas resmi (`1A`–`6B`), `class_code` unik |
+| `parents` | `id`, `parent_name`, `child_name`, `phone_num`, `email`, `password`, `class_id` | Autentikasi guard `parent` |
+| `queues` | `id`, `parent_id`, `class_id`, `queue_number`, `formatted_number`, `ticket_image_path`, `scanned_at` | Unik pada `parent_id` & `(class_id, queue_number)` |
+
+---
+
+## Instalasi & Menjalankan Lokal
+
+### Prasyarat
+- PHP 8.2+ dengan ekstensi `gd` (FreeType), `pdo_mysql`, `mbstring`, `openssl`, `zip`, `fileinfo`
+- Composer
+- MySQL (Laragon)
+- Bun (atau Node.js/npm)
+
+### Langkah Setup
+
+1. **Clone repository & pasang dependensi**
+   ```bash
+   git clone https://github.com/RahadyanRizqy/PHQrueue.git
+   cd PHQrueue
+   composer install
+   bun install
+   ```
+
+2. **Konfigurasi Environment**
+   ```bash
+   cp .env.example .env
+   php artisan key:generate
+   ```
+   Sesuaikan koneksi database di `.env`:
+   ```env
+   APP_NAME=PHQrueue
+   APP_TIMEZONE=Asia/Jakarta
+
+   DB_CONNECTION=mysql
+   DB_HOST=127.0.0.1
+   DB_PORT=3306
+   DB_DATABASE=phqrueue
+   DB_USERNAME=root
+   DB_PASSWORD=
+   ```
+
+3. **Buat Database MySQL**
+   ```sql
+   CREATE DATABASE IF NOT EXISTS phqrueue CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+   ```
+
+4. **Migrasi, Seeder & Storage Link**
+   ```bash
+   php artisan migrate --seed
+   php artisan storage:link
+   ```
+
+5. **Build Aset Frontend**
+   ```bash
+   bun run build
+   ```
+
+6. **Jalankan Server**
+   ```bash
+   php artisan serve
+   ```
+
+---
+
+## Akses Aplikasi
+
+| Halaman | URL | Keterangan |
+|---|---|---|
+| Portal Beranda | `/` | Halaman utama PHQrueue Pelita Hati School |
+| Daftar Wali Murid (H-1) | `/register` | Menyimpan ke tabel `parents` saja |
+| Login Wali Murid | `/login` | Masuk untuk scan QR & unduh Queue Card |
+| Login Admin | `/admin/login` | Default seeder: `admin@local` / `SudoesL337` |
+
+> **Catatan Akses Kamera HP:** Browser modern (Chrome Android & Safari iOS) mewajibkan **HTTPS** untuk kamera live (`getUserMedia`). Gunakan domain SSL (Laragon SSL / server produksi ber-SSL / Cloudflare Tunnel / ngrok) saat mengakses dari HP. Untuk akses HTTP biasa, wali murid tetap dapat menggunakan tombol **Foto QR (Kamera HP / Galeri)**.
+
+---
+
+## Perintah Bermanfaat
+
+- **Export semua 14 QR Code kelas (`1080x1080` PNG) ke folder `qr-codes-1080/`:**
+  ```bash
+  php artisan phqrueue:export-qr
+  ```
+- **Menjalankan pengujian otomatis (Feature Tests):**
+  ```bash
+  php artisan test
+  ```
