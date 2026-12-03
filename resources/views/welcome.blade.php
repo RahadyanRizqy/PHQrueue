@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'PHQrueue — Sistem Antrean Pengambilan Rapor')
+@section('title', 'PHQrueue')
 
 @section('content')
 <div class="max-w-2xl mx-auto text-center py-6 sm:py-10">
