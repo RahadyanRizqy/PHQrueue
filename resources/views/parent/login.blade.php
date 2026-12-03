@@ -7,7 +7,7 @@
     <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-8">
         <div class="mb-6">
             <span class="inline-block px-2.5 py-1 rounded-md bg-emerald-50 text-emerald-700 text-xs font-semibold mb-2">
-                Pelita Hati School &bull; Report Card Distribution Day
+                Login Akun &bull; Report Card Distribution Day
             </span>
             <h1 class="text-2xl font-bold text-slate-900">Login Wali Murid</h1>
             <p class="text-sm text-slate-600 mt-1">

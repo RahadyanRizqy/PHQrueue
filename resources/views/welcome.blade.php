@@ -5,7 +5,7 @@
 @section('content')
 <div class="max-w-2xl mx-auto text-center py-6 sm:py-10">
     <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 text-blue-700 text-xs font-semibold border border-blue-200 mb-4">
-        Pelita Hati QR Queue System Information &bull; Pelita Hati School
+        Pelita Hati QR Queue System Information
     </span>
     <h1 class="text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight mb-3">
         Selamat Datang di PHQrueue

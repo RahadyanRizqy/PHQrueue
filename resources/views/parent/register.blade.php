@@ -7,7 +7,7 @@
     <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-8">
         <div class="mb-6">
             <span class="inline-block px-2.5 py-1 rounded-md bg-blue-50 text-blue-700 text-xs font-semibold mb-2">
-                Pelita Hati School &bull; Pendaftaran Akun
+                Pendaftaran Akun
             </span>
             <h1 class="text-2xl font-bold text-slate-900">Pendaftaran Wali Murid</h1>
             <p class="text-sm text-slate-600 mt-1">
