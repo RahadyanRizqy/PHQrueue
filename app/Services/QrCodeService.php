@@ -183,8 +183,7 @@ class QrCodeService
     {
         $candidates = [
             public_path('images/pelitahati_logo_v2.png'),
-            base_path('myassets/pelitahati_logo_v2.png'),
-            base_path('myassets/pelitahati_logo_v3.png'),
+            public_path('images/pelitahati_logo_v3.png'),
         ];
 
         foreach ($candidates as $path) {
