@@ -6,7 +6,7 @@ Aplikasi web berbasis **Laravel** untuk sistem antrean pengambilan rapor wali mu
 
 ## Ringkasan Alur Sistem
 
-1. **Hingga H-1 Raportan (Pendaftaran Wali Murid)**
+1. **Pendaftaran Wali Murid**
    - Wali murid mendaftar melalui `/register` (Nama Wali Murid, Nama Siswa, Kelas, No. HP, Email, dan Password min. 6 karakter).
    - Data pendaftaran **hanya** disimpan pada tabel `parents` — tabel `queues` tetap kosong sampai hari raportan.
 2. **Hari Raportan (Login & Scan QR Kelas)**
