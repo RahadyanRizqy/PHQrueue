@@ -36,7 +36,7 @@
                     value="{{ old('email') }}"
                     required
                     autofocus
-                    placeholder="admin@local"
+                    placeholder="Masukkan email admin"
                     class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-200 outline-none"
                 >
             </div>

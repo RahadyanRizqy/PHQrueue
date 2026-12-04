@@ -23,7 +23,16 @@ class PHQrueueFlowTest extends TestCase
         $this->seed(DatabaseSeeder::class);
     }
 
-    public function test_seeder_creates_admin_and_exact_14_classes_with_empty_queues(): void
+    protected function createTestAdmin(): Admin
+    {
+        return Admin::create([
+            'name' => 'Test Administrator',
+            'email' => 'admin.test@example.com',
+            'password' => 'test-admin-secret',
+        ]);
+    }
+
+    public function test_seeder_creates_exact_14_classes_with_empty_admins_and_queues(): void
     {
         $expectedClasses = [
             '1A', '1B', '1C',
@@ -39,14 +48,16 @@ class PHQrueueFlowTest extends TestCase
         $this->assertSame($expectedClasses, $classes->pluck('class_name')->all());
         $this->assertCount(14, $classes->pluck('class_code')->unique());
 
-        $admin = Admin::where('email', 'admin@local')->first();
-        $this->assertNotNull($admin);
-        $this->assertTrue(Hash::check('SudoesL337', $admin->password));
+        // Pastikan seeder tidak menanam akun admin hardcoded
+        $this->assertDatabaseCount('admins', 0);
 
-        // Pastikan login form menerima admin@local & SudoesL337
+        // Pastikan login form menerima akun admin yang dibuat manual di database
+        $admin = $this->createTestAdmin();
+        $this->assertTrue(Hash::check('test-admin-secret', $admin->password));
+
         $this->post(route('admin.login.attempt'), [
-            'email' => 'admin@local',
-            'password' => 'SudoesL337',
+            'email' => 'admin.test@example.com',
+            'password' => 'test-admin-secret',
         ])->assertRedirect(route('admin.dashboard'));
 
         $this->assertDatabaseCount('queues', 0);
@@ -208,7 +219,7 @@ class PHQrueueFlowTest extends TestCase
     {
         Mail::fake();
 
-        $admin = Admin::where('email', 'admin@local')->firstOrFail();
+        $admin = $this->createTestAdmin();
         $class2A = SchoolClass::where('class_name', '2A')->firstOrFail();
 
         $parent = ParentUser::create([
@@ -245,7 +256,7 @@ class PHQrueueFlowTest extends TestCase
 
     public function test_admin_can_view_classes_and_download_qr_png(): void
     {
-        $admin = Admin::where('email', 'admin@local')->firstOrFail();
+        $admin = $this->createTestAdmin();
         $class2A = SchoolClass::where('class_name', '2A')->firstOrFail();
 
         $this->actingAs($admin, 'admin')
@@ -270,7 +281,7 @@ class PHQrueueFlowTest extends TestCase
     {
         Storage::fake('public');
 
-        $admin = Admin::where('email', 'admin@local')->firstOrFail();
+        $admin = $this->createTestAdmin();
         $class2A = SchoolClass::where('class_name', '2A')->firstOrFail();
 
         $parent1 = ParentUser::create([
@@ -331,7 +342,7 @@ class PHQrueueFlowTest extends TestCase
     {
         Storage::fake('public');
 
-        $admin = Admin::where('email', 'admin@local')->firstOrFail();
+        $admin = $this->createTestAdmin();
         $class2A = SchoolClass::where('class_name', '2A')->firstOrFail();
 
         // 1. Admin tambah akun wali murid (queues tetap kosong)

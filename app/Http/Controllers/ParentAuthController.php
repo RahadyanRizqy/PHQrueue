@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\ParentUser;
 use App\Models\SchoolClass;
+use App\Services\ServiceStatusService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -11,6 +12,9 @@ use Illuminate\View\View;
 
 class ParentAuthController extends Controller
 {
+    public function __construct(
+        protected ServiceStatusService $serviceStatus,
+    ) {}
     public function showRegister(): View
     {
         $classes = SchoolClass::orderBy('class_name')->get();
@@ -78,6 +82,10 @@ class ParentAuthController extends Controller
 
         if (Auth::guard('parent')->attempt($credentials, $request->boolean('remember'))) {
             $request->session()->regenerate();
+            $request->session()->put(
+                ServiceStatusService::SESSION_EPOCH_KEY,
+                $this->serviceStatus->sessionEpoch()
+            );
 
             return redirect()->intended(route('parent.dashboard'));
         }

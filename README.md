@@ -14,7 +14,8 @@ Aplikasi web berbasis **Laravel** untuk sistem antrean pengambilan rapor wali mu
    - Sistem mencocokkan `class.id` dari QR Code yang dipindai dengan `class_id` akun wali murid.
    - Jika valid, sistem menerbitkan nomor antrean **2 digit** berurutan per kelas (`01`, `02`, `03`, dst.) secara aman terhadap *race condition* (`DB::transaction` + `lockForUpdate()`), bersifat idempoten jika dipindai ulang, serta menghasilkan gambar **Queue Card PNG** siap unduh.
 3. **Dasbor Admin Full Authority (`/admin/login`)**
-   - Guard autentikasi terpisah (`admin` vs `parent`).
+   - Guard autentikasi terpisah (`admin` vs `parent`), dengan akun admin dibuat manual langsung di database (tanpa seeder/kredensial default hardcoded).
+   - **Kontrol Switch Layanan (ON / OFF)**: tombol 3D *slide toggle switch* interaktif (klik maupun geser kiri-kanan) di Dasbor Admin (`/admin`) untuk mengaktifkan atau menonaktifkan portal wali murid secara real-time. Saat dimatikan (`OFF`), seluruh akses login, pendaftaran, dan portal wali murid diarahkan ke halaman fallback `/off`, seluruh sesi & `remember_token` wali murid dipaksa logout, sementara portal admin tetap dapat diakses normal.
    - **Kelola Akun Wali Murid**: tambah, cari, edit, reset password langsung tanpa kirim email verifikasi, hapus satuan, hapus terpilih, hingga *bulk* hapus semua wali murid.
    - **Kelola 14 Kelas & QR Code**: preview QR berlogo Pelita Hati, unduh PNG QR ukuran `1080x1080`, cetak poster QR, ubah atau regenerasi `class_code`.
    - **Kelola & Modifikasi Antrean**: tambah antrean manual, filter per kelas, edit nomor antrean (validasi anti-duplikat + sinkronisasi ulang PNG Queue Card otomatis), dan hapus antrean.
@@ -27,7 +28,9 @@ Aplikasi web berbasis **Laravel** untuk sistem antrean pengambilan rapor wali mu
 - **Anti-Salah Kelas**: Pencocokan berbasis integer `class.id === auth('parent')->user()->class_id`. QR kelas lain ditolak dengan pesan: *"Salah kelas — silakan scan QR code kelas yang sesuai"*.
 - **Queue Card PNG Otomatis**: Dirender server-side dengan PHP GD + FreeType lengkap dengan label `Pelita Hati School`, `Queue Card`, nomor 2 digit besar, `CLASS – [nama_kelas]`, serta nama `Parent` dan `Student`.
 - **Custom QR Code Berlogo (`1080x1080` PNG)**: Menggunakan Error Correction Level `H` (30%) dengan logo Pelita Hati tertanam di tengah QR Code dan tetap 100% akurat dibaca.
-- **Aset Lokal (Siap Jaringan Sekolah)**: Tailwind CSS v4 & `html5-qrcode` ter-bundle lokal via **Bun + Vite** tanpa ketergantungan CDN eksternal.
+- **Switch Kontrol Layanan Real-Time & Force Logout**: Admin dapat menyalakan (`ON`) atau mematikan (`OFF`) layanan portal wali murid lewat tombol *slide toggle* 3D di dasbor `/admin`. Saat dimatikan, pengunjung diarahkan ke `/off` (*"Layanan PHQrueue sedang tidak tersedia silahkan tunggu lain waktu"*) dan semua sesi wali murid yang masih login otomatis di-logout paksa (termasuk invalidasi `remember_token` & *session epoch*).
+- **Keamanan Akun Admin Manual**: Tidak ada akun atau password admin default di dalam kode/seeder — akun admin ditambahkan manual langsung ke database (`admins`).
+- **Aset Lokal (Siap Jaringan Sekolah)**: Tailwind CSS v4 & `html5-qrcode` ter-bundle lokal via **Bun + Vite** tanpa ketergantungan CDN eksternal, dan aset logo tersimpan rapi di `public/images/`.
 
 ---
 
@@ -44,7 +47,8 @@ Aplikasi web berbasis **Laravel** untuk sistem antrean pengambilan rapor wali mu
 
 | Tabel | Kolom Utama | Catatan |
 |---|---|---|
-| `admins` | `id`, `name`, `email`, `password` | Autentikasi guard `admin` |
+| `admins` | `id`, `name`, `email`, `password` | Autentikasi guard `admin` (diisi manual, tanpa seeder default) |
+| `app_settings` | `key`, `value` | Pengaturan global aplikasi (`parent_service_enabled`, `parent_session_epoch`) |
 | `classes` | `id`, `class_name`, `class_code` | 14 kelas resmi (`1A`–`6B`), `class_code` unik |
 | `parents` | `id`, `parent_name`, `child_name`, `phone_num`, `email`, `password`, `class_id` | Autentikasi guard `parent` |
 | `queues` | `id`, `parent_id`, `class_id`, `queue_number`, `formatted_number`, `ticket_image_path`, `scanned_at` | Unik pada `parent_id` & `(class_id, queue_number)` |
@@ -92,18 +96,30 @@ Aplikasi web berbasis **Laravel** untuk sistem antrean pengambilan rapor wali mu
    CREATE DATABASE IF NOT EXISTS phqrueue CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
    ```
 
-4. **Migrasi, Seeder & Storage Link**
+4. **Migrasi, Seeder 14 Kelas & Storage Link**
    ```bash
    php artisan migrate --seed
    php artisan storage:link
    ```
+   > **Catatan:** `php artisan migrate --seed` hanya mengisi 14 data kelas resmi (`SchoolClassSeeder`). Tabel `admins` sengaja dibiarkan kosong demi keamanan.
 
-5. **Build Aset Frontend**
-   ```bash
-   bun run build
+5. **Buat Akun Admin Secara Manual**
+   Tambahkan akun admin pertama langsung ke database melalui `php artisan tinker`:
+   ```php
+   App\Models\Admin::create([
+       'name' => 'Administrator PHQrueue',
+       'email' => 'admin@sekolahanda.sch.id',
+       'password' => 'password-kuat-anda', // otomatis di-hash bcrypt
+   ]);
    ```
 
-6. **Jalankan Server**
+6. **Build Aset Frontend**
+   ```bash
+   bun --bun run build
+   ```
+   *(atau `bun run build` jika Node.js aktif di lingkungan Anda)*
+
+7. **Jalankan Server**
    ```bash
    php artisan serve
    ```
@@ -115,9 +131,10 @@ Aplikasi web berbasis **Laravel** untuk sistem antrean pengambilan rapor wali mu
 | Halaman | URL | Keterangan |
 |---|---|---|
 | Portal Beranda | `/` | Halaman utama PHQrueue Pelita Hati School |
-| Daftar Wali Murid (H-1) | `/register` | Menyimpan ke tabel `parents` saja |
+| Daftar Wali Murid | `/register` | Menyimpan ke tabel `parents` saja |
 | Login Wali Murid | `/login` | Masuk untuk scan QR & unduh Queue Card |
-| Login Admin | `/admin/login` | Default seeder: `admin@local` / `SudoesL337` |
+| Fallback Layanan Nonaktif | `/off` | Ditampilkan otomatis saat switch layanan dimatikan (`OFF`) oleh Admin |
+| Login Admin | `/admin/login` | Akun admin dibuat manual langsung di tabel `admins` |
 
 > **Catatan Akses Kamera HP:** Browser modern (Chrome Android & Safari iOS) mewajibkan **HTTPS** untuk kamera live (`getUserMedia`). Gunakan domain SSL (Laragon SSL / server produksi ber-SSL / Cloudflare Tunnel / ngrok) saat mengakses dari HP. Untuk akses HTTP biasa, wali murid tetap dapat menggunakan tombol **Foto QR (Kamera HP / Galeri)**.
 
@@ -125,7 +142,7 @@ Aplikasi web berbasis **Laravel** untuk sistem antrean pengambilan rapor wali mu
 
 ## Perintah Bermanfaat
 
-- **Export semua 14 QR Code kelas (`1080x1080` PNG) ke folder `qr-codes-1080/`:**
+- **Export semua 14 QR Code kelas (`1080x1080` PNG) ke folder lokal `qr-codes-1080/` (diabaikan oleh Git):**
   ```bash
   php artisan phqrueue:export-qr
   ```

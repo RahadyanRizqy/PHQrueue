@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\EnsureParentServiceEnabled;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -13,6 +14,10 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->trustProxies(at: '*');
+
+        $middleware->alias([
+            'service.enabled' => EnsureParentServiceEnabled::class,
+        ]);
 
         $middleware->redirectGuestsTo(function (Request $request): string {
             if ($request->is('admin') || $request->is('admin/*')) {

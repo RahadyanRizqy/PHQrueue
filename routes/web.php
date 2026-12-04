@@ -7,34 +7,50 @@ use App\Http\Controllers\Admin\AdminParentController;
 use App\Http\Controllers\Admin\AdminQueueController;
 use App\Http\Controllers\ParentAuthController;
 use App\Http\Controllers\ParentQueueController;
+use App\Services\ServiceStatusService;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 
-// Halaman utama portal
-Route::get('/', function () {
-    if (Auth::guard('parent')->check()) {
-        return redirect()->route('parent.dashboard');
+// Halaman fallback saat layanan PHQrueue dimatikan oleh Admin
+Route::get('/off', function (Request $request, ServiceStatusService $serviceStatus) {
+    if ($serviceStatus->isEnabled()) {
+        return redirect()->route('home');
     }
 
-    return view('welcome');
-})->name('home');
+    $serviceStatus->forceLogoutParentRequest($request);
 
-// Pendaftaran (Hingga H-1 Report Card Distribution Day) & Login Wali Murid
-Route::middleware('guest:parent')->group(function () {
-    Route::get('/register', [ParentAuthController::class, 'showRegister'])->name('parent.register');
-    Route::post('/register', [ParentAuthController::class, 'register'])->name('parent.register.store');
+    return view('service-off');
+})->name('service.off');
 
-    Route::get('/login', [ParentAuthController::class, 'showLogin'])->name('parent.login');
-    Route::post('/login', [ParentAuthController::class, 'login'])->name('parent.login.attempt');
-});
+// Seluruh layanan publik & wali murid (dikontrol oleh switch layanan di Admin Dashboard)
+Route::middleware('service.enabled')->group(function () {
+    // Halaman utama portal
+    Route::get('/', function () {
+        if (Auth::guard('parent')->check()) {
+            return redirect()->route('parent.dashboard');
+        }
 
-// Halaman Wali Murid (Report Card Distribution Day)
-Route::middleware('auth:parent')->group(function () {
-    Route::post('/logout', [ParentAuthController::class, 'logout'])->name('parent.logout');
-    Route::get('/dashboard', [ParentQueueController::class, 'dashboard'])->name('parent.dashboard');
-    Route::post('/queue/scan', [ParentQueueController::class, 'scan'])->name('parent.queue.scan');
-    Route::get('/queue/ticket-image', [ParentQueueController::class, 'ticketImage'])->name('parent.queue.image');
-    Route::get('/queue/download', [ParentQueueController::class, 'download'])->name('parent.queue.download');
+        return view('welcome');
+    })->name('home');
+
+    // Pendaftaran & Login Wali Murid
+    Route::middleware('guest:parent')->group(function () {
+        Route::get('/register', [ParentAuthController::class, 'showRegister'])->name('parent.register');
+        Route::post('/register', [ParentAuthController::class, 'register'])->name('parent.register.store');
+
+        Route::get('/login', [ParentAuthController::class, 'showLogin'])->name('parent.login');
+        Route::post('/login', [ParentAuthController::class, 'login'])->name('parent.login.attempt');
+    });
+
+    // Halaman Wali Murid (Report Card Distribution Day)
+    Route::middleware('auth:parent')->group(function () {
+        Route::post('/logout', [ParentAuthController::class, 'logout'])->name('parent.logout');
+        Route::get('/dashboard', [ParentQueueController::class, 'dashboard'])->name('parent.dashboard');
+        Route::post('/queue/scan', [ParentQueueController::class, 'scan'])->name('parent.queue.scan');
+        Route::get('/queue/ticket-image', [ParentQueueController::class, 'ticketImage'])->name('parent.queue.image');
+        Route::get('/queue/download', [ParentQueueController::class, 'download'])->name('parent.queue.download');
+    });
 });
 
 // Dasbor Admin Full Authority (Guard Terpisah)
@@ -47,6 +63,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
     Route::middleware('auth:admin')->group(function () {
         Route::post('/logout', [AdminAuthController::class, 'logout'])->name('logout');
         Route::get('/', [AdminDashboardController::class, 'index'])->name('dashboard');
+        Route::patch('/service-status', [AdminDashboardController::class, 'toggleService'])->name('service.toggle');
 
         // Kelola Wali Murid + Tambah, Edit, Hapus, Bulk Hapus & Reset Password Langsung tanpa Email Verifikasi
         Route::get('/parents', [AdminParentController::class, 'index'])->name('parents.index');

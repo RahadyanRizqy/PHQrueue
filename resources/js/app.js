@@ -121,6 +121,11 @@ document.addEventListener('DOMContentLoaded', () => {
                 return;
             }
 
+            if ((response.status === 503 || response.status === 401) && data.redirect) {
+                window.location.href = data.redirect;
+                return;
+            }
+
             const message =
                 data?.errors?.class_code?.[0] ||
                 data?.message ||
@@ -229,5 +234,230 @@ document.addEventListener('DOMContentLoaded', () => {
         } finally {
             fileInput.value = '';
         }
+    });
+});
+
+// Interactive 3D Slide Toggle Switch di Admin Dashboard (mendukung klik & drag/geser kiri-kanan)
+document.addEventListener('DOMContentLoaded', () => {
+    const form = document.getElementById('service-switch-form');
+    const switchBtn = document.getElementById('service-toggle-switch');
+    const knob = document.getElementById('service-switch-knob');
+    if (!form || !switchBtn || !knob) {
+        return;
+    }
+
+    const card = document.getElementById('service-control-card');
+    const badge = document.getElementById('service-status-badge');
+    const dot = document.getElementById('service-status-dot');
+    const statusLabel = document.getElementById('service-status-label');
+    const descOn = document.getElementById('service-desc-on');
+    const descOff = document.getElementById('service-desc-off');
+    const iconOn = document.getElementById('service-icon-on');
+    const iconOff = document.getElementById('service-icon-off');
+    const labelOff = document.getElementById('service-label-off');
+    const labelOn = document.getElementById('service-label-on');
+    const hiddenInput = document.getElementById('service-enabled-input');
+    const feedback = document.getElementById('service-live-feedback');
+    const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+
+    const MAX_SLIDE_PX = 40;
+    let enabled = form.dataset.enabled === '1';
+    let isSaving = false;
+    let isDragging = false;
+    let didDrag = false;
+    let suppressNextClick = false;
+    let startX = 0;
+    let baseOffset = enabled ? MAX_SLIDE_PX : 0;
+    let currentOffset = baseOffset;
+
+    const applyTrackVisual = (visualOn) => {
+        switchBtn.classList.toggle('from-emerald-500', visualOn);
+        switchBtn.classList.toggle('to-green-500', visualOn);
+        switchBtn.classList.toggle('border-emerald-600/30', visualOn);
+        switchBtn.classList.toggle('focus:ring-emerald-500', visualOn);
+
+        switchBtn.classList.toggle('from-rose-500', !visualOn);
+        switchBtn.classList.toggle('to-pink-500', !visualOn);
+        switchBtn.classList.toggle('border-rose-600/30', !visualOn);
+        switchBtn.classList.toggle('focus:ring-rose-500', !visualOn);
+
+        iconOn?.classList.toggle('opacity-100', visualOn);
+        iconOn?.classList.toggle('opacity-0', !visualOn);
+        iconOff?.classList.toggle('opacity-0', visualOn);
+        iconOff?.classList.toggle('opacity-100', !visualOn);
+
+        labelOn?.classList.toggle('text-emerald-600', visualOn);
+        labelOn?.classList.toggle('text-slate-400', !visualOn);
+        labelOff?.classList.toggle('text-slate-400', visualOn);
+        labelOff?.classList.toggle('text-rose-600', !visualOn);
+    };
+
+    const applyFullState = (state) => {
+        enabled = state;
+        form.dataset.enabled = state ? '1' : '0';
+        if (hiddenInput) {
+            hiddenInput.value = state ? '0' : '1';
+        }
+        switchBtn.setAttribute('aria-checked', state ? 'true' : 'false');
+        switchBtn.setAttribute('aria-label', state ? 'Matikan layanan PHQrueue' : 'Aktifkan layanan PHQrueue');
+
+        knob.style.transition = '';
+        knob.style.transform = `translateX(${state ? MAX_SLIDE_PX : 0}px)`;
+        applyTrackVisual(state);
+
+        if (card) {
+            card.classList.toggle('bg-white', state);
+            card.classList.toggle('border-emerald-200', state);
+            card.classList.toggle('bg-rose-50/70', !state);
+            card.classList.toggle('border-rose-300', !state);
+        }
+
+        if (badge) {
+            badge.classList.toggle('bg-emerald-100', state);
+            badge.classList.toggle('text-emerald-800', state);
+            badge.classList.toggle('border-emerald-200', state);
+            badge.classList.toggle('bg-rose-100', !state);
+            badge.classList.toggle('text-rose-800', !state);
+            badge.classList.toggle('border-rose-200', !state);
+        }
+
+        if (dot) {
+            dot.classList.toggle('bg-emerald-500', state);
+            dot.classList.toggle('animate-pulse', state);
+            dot.classList.toggle('bg-rose-600', !state);
+        }
+
+        if (statusLabel) {
+            statusLabel.textContent = state ? 'Layanan Aktif (ON)' : 'Layanan Dimatikan (OFF)';
+        }
+
+        descOn?.classList.toggle('hidden', !state);
+        descOff?.classList.toggle('hidden', state);
+    };
+
+    const showFeedback = (message, isError = false) => {
+        if (!feedback) return;
+        feedback.textContent = message;
+        feedback.classList.remove('hidden', 'bg-emerald-50', 'border-emerald-200', 'text-emerald-800', 'bg-rose-100', 'border-rose-300', 'text-rose-900', 'bg-red-50', 'border-red-300', 'text-red-800');
+        if (isError) {
+            feedback.classList.add('bg-red-50', 'border-red-300', 'text-red-800');
+        } else if (enabled) {
+            feedback.classList.add('bg-emerald-50', 'border-emerald-200', 'text-emerald-800');
+        } else {
+            feedback.classList.add('bg-rose-100', 'border-rose-300', 'text-rose-900');
+        }
+    };
+
+    const commitToggle = async (nextState) => {
+        if (isSaving || nextState === enabled) {
+            applyFullState(enabled);
+            return;
+        }
+
+        const prevState = enabled;
+        isSaving = true;
+        switchBtn.disabled = true;
+        applyFullState(nextState);
+
+        try {
+            const response = await fetch(form.action, {
+                method: 'PATCH',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': csrfToken,
+                },
+                body: JSON.stringify({ enabled: nextState ? 1 : 0 }),
+            });
+
+            const data = await response.json().catch(() => ({}));
+            if (!response.ok || !data.ok) {
+                throw new Error(data?.message || 'Gagal memperbarui status layanan.');
+            }
+
+            applyFullState(Boolean(data.enabled));
+            if (data.message) {
+                showFeedback(data.message, false);
+            }
+        } catch (err) {
+            applyFullState(prevState);
+            showFeedback(err?.message || 'Gagal terhubung ke server. Silakan coba lagi.', true);
+        } finally {
+            isSaving = false;
+            switchBtn.disabled = false;
+        }
+    };
+
+    // Drag / geser kiri-kanan dengan mouse maupun sentuhan layar HP
+    switchBtn.addEventListener('pointerdown', (event) => {
+        if (isSaving || (event.pointerType === 'mouse' && event.button !== 0)) {
+            return;
+        }
+        isDragging = true;
+        didDrag = false;
+        startX = event.clientX;
+        baseOffset = enabled ? MAX_SLIDE_PX : 0;
+        currentOffset = baseOffset;
+        knob.style.transition = 'none';
+        switchBtn.setPointerCapture?.(event.pointerId);
+    });
+
+    switchBtn.addEventListener('pointermove', (event) => {
+        if (!isDragging) return;
+        const dx = event.clientX - startX;
+        if (Math.abs(dx) > 4) {
+            didDrag = true;
+        }
+        currentOffset = Math.max(0, Math.min(MAX_SLIDE_PX, baseOffset + dx));
+        knob.style.transform = `translateX(${currentOffset}px)`;
+        applyTrackVisual(currentOffset >= MAX_SLIDE_PX / 2);
+    });
+
+    const finishPointer = (event) => {
+        if (!isDragging) return;
+        isDragging = false;
+        knob.style.transition = '';
+        if (switchBtn.hasPointerCapture?.(event.pointerId)) {
+            switchBtn.releasePointerCapture(event.pointerId);
+        }
+
+        suppressNextClick = true;
+        setTimeout(() => {
+            suppressNextClick = false;
+        }, 50);
+
+        const targetState = didDrag ? currentOffset >= MAX_SLIDE_PX / 2 : !enabled;
+        commitToggle(targetState);
+    };
+
+    switchBtn.addEventListener('pointerup', finishPointer);
+    switchBtn.addEventListener('pointercancel', () => {
+        if (!isDragging) return;
+        isDragging = false;
+        applyFullState(enabled);
+    });
+
+    // Klik label OFF / ON langsung memindahkan switch ke kiri / kanan
+    labelOff?.addEventListener('click', () => {
+        if (!isSaving && enabled) {
+            commitToggle(false);
+        }
+    });
+    labelOff?.classList.add('cursor-pointer');
+
+    labelOn?.addEventListener('click', () => {
+        if (!isSaving && !enabled) {
+            commitToggle(true);
+        }
+    });
+    labelOn?.classList.add('cursor-pointer');
+
+    // Keyboard submit (Enter/Space) tetap berjalan mulus tanpa reload penuh
+    form.addEventListener('submit', (event) => {
+        event.preventDefault();
+        if (suppressNextClick || isSaving) {
+            return;
+        }
+        commitToggle(!enabled);
     });
 });

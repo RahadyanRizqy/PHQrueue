@@ -18,6 +18,109 @@
     </div>
 </div>
 
+{{-- Kontrol Switch Layanan PHQrueue (Enable / Disable Portal Wali Murid) --}}
+<div
+    id="service-control-card"
+    class="rounded-2xl border p-5 shadow-sm transition-colors duration-300 {{ $serviceEnabled ? 'bg-white border-emerald-200' : 'bg-rose-50/70 border-rose-300' }}"
+>
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div class="space-y-1.5">
+            <div class="flex flex-wrap items-center gap-2.5">
+                <h2 class="text-base font-bold text-slate-900">Kontrol Layanan Portal Wali Murid</h2>
+                <span
+                    id="service-status-badge"
+                    class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold border transition-colors duration-300 {{ $serviceEnabled ? 'bg-emerald-100 text-emerald-800 border-emerald-200' : 'bg-rose-100 text-rose-800 border-rose-200' }}"
+                >
+                    <span
+                        id="service-status-dot"
+                        class="w-2 h-2 rounded-full {{ $serviceEnabled ? 'bg-emerald-500 animate-pulse' : 'bg-rose-600' }}"
+                    ></span>
+                    <span id="service-status-label">{{ $serviceEnabled ? 'Layanan Aktif (ON)' : 'Layanan Dimatikan (OFF)' }}</span>
+                </span>
+            </div>
+            <p id="service-desc-on" class="text-sm text-slate-600 {{ $serviceEnabled ? '' : 'hidden' }}">
+                Portal wali murid terbuka seperti biasa (halaman utama, pendaftaran, login, dan scan QR aktif). Geser switch ke kiri untuk menutup layanan dan me-logout paksa semua sesi wali murid.
+            </p>
+            <p id="service-desc-off" class="text-sm text-slate-600 {{ $serviceEnabled ? 'hidden' : '' }}">
+                Login, pendaftaran, dan portal wali murid sedang dinonaktifkan. Seluruh sesi wali murid di-logout paksa dan pengunjung diarahkan ke
+                <a href="{{ route('service.off') }}" target="_blank" class="font-mono text-xs font-semibold text-rose-700 underline hover:text-rose-900">/off</a>.
+                Geser switch ke kanan untuk membuka layanan kembali.
+            </p>
+        </div>
+
+        <form
+            id="service-switch-form"
+            method="POST"
+            action="{{ route('admin.service.toggle') }}"
+            data-enabled="{{ $serviceEnabled ? '1' : '0' }}"
+            class="flex items-center gap-3 shrink-0 self-start sm:self-center select-none"
+        >
+            @csrf
+            @method('PATCH')
+            <input id="service-enabled-input" type="hidden" name="enabled" value="{{ $serviceEnabled ? '0' : '1' }}">
+
+            <span
+                id="service-label-off"
+                class="text-xs font-extrabold uppercase tracking-wider transition-colors duration-200 {{ $serviceEnabled ? 'text-slate-400' : 'text-rose-600' }}"
+            >
+                OFF
+            </span>
+
+            <button
+                id="service-toggle-switch"
+                type="submit"
+                role="switch"
+                aria-checked="{{ $serviceEnabled ? 'true' : 'false' }}"
+                aria-label="{{ $serviceEnabled ? 'Matikan layanan PHQrueue' : 'Aktifkan layanan PHQrueue' }}"
+                class="relative inline-flex items-center w-20 h-10 p-1 rounded-full border-2 shadow-inner cursor-pointer touch-none transition-all duration-300 ease-out focus:outline-none focus:ring-2 focus:ring-offset-2 {{ $serviceEnabled ? 'bg-gradient-to-r from-emerald-500 to-green-500 border-emerald-600/30 focus:ring-emerald-500' : 'bg-gradient-to-r from-rose-500 to-pink-500 border-rose-600/30 focus:ring-rose-500' }}"
+            >
+                <span class="sr-only">{{ $serviceEnabled ? 'Matikan layanan PHQrueue' : 'Aktifkan layanan PHQrueue' }}</span>
+
+                {{-- Ikon Centang (kiri, terlihat saat ON) --}}
+                <span
+                    id="service-icon-on"
+                    class="pointer-events-none absolute left-2.5 flex items-center justify-center text-white transition-opacity duration-200 {{ $serviceEnabled ? 'opacity-100' : 'opacity-0' }}"
+                >
+                    <svg class="w-4 h-4 drop-shadow-xs" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+                    </svg>
+                </span>
+
+                {{-- Ikon Silang (kanan, terlihat saat OFF) --}}
+                <span
+                    id="service-icon-off"
+                    class="pointer-events-none absolute right-2.5 flex items-center justify-center text-white transition-opacity duration-200 {{ $serviceEnabled ? 'opacity-0' : 'opacity-100' }}"
+                >
+                    <svg class="w-4 h-4 drop-shadow-xs" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </span>
+
+                {{-- Knob Bulat 3D yang bisa diklik maupun digeser (drag) kiri-kanan --}}
+                <span
+                    id="service-switch-knob"
+                    style="transform: translateX({{ $serviceEnabled ? '40px' : '0px' }});"
+                    class="pointer-events-none relative z-10 inline-flex items-center justify-center w-7 h-7 rounded-full bg-gradient-to-b from-white to-slate-100 border border-white/80 shadow-[0_2px_6px_rgba(15,23,42,0.32)] transition-transform duration-300 ease-out"
+                >
+                    <span class="w-2.5 h-2.5 rounded-full bg-slate-200/70 shadow-inner"></span>
+                </span>
+            </button>
+
+            <span
+                id="service-label-on"
+                class="text-xs font-extrabold uppercase tracking-wider transition-colors duration-200 {{ $serviceEnabled ? 'text-emerald-600' : 'text-slate-400' }}"
+            >
+                ON
+            </span>
+        </form>
+    </div>
+
+    <div
+        id="service-live-feedback"
+        class="hidden mt-4 px-3.5 py-2.5 rounded-xl text-xs font-semibold border transition-all duration-200"
+    ></div>
+</div>
+
 {{-- Kartu Statistik --}}
 <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
     <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
