@@ -18,6 +18,7 @@ AGENTS.md
 CLAUDE.md
 README.md
 compose.yml
+compose.*.yml
 docker-compose*.yml
 node_modules
 vendor

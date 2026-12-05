@@ -163,7 +163,21 @@ Proyek ini sudah dilengkapi multi-stage `Dockerfile` dan `compose.yml` dengan ar
    podman compose exec app php artisan tinker --execute="App\Models\Admin::create(['name' => 'Administrator PHQrueue', 'email' => 'admin@sekolahanda.sch.id', 'password' => 'password-kuat-anda']);"
    ```
 
-5. **Perintah bermanfaat (`podman compose` / `docker compose`)**
+5. **Aktifkan Cloudflare Tunnel secara terpisah (opsional, setelah admin siap)**
+   Setelah aplikasi berjalan normal dan akun admin selesai dibuat, publikasikan secara aman dengan HTTPS lewat container `cloudflared` terpisah yang otomatis bergabung ke network `phqrueue_net` yang sama:
+   - Di **Cloudflare Zero Trust Dashboard → Networks → Tunnels**, buat tunnel dan arahkan **Public Hostname** (misal `phqrueue.sekolahanda.sch.id`) ke service `http://phqrueue-nginx:80`.
+   - Isi `APP_URL=https://phqrueue.sekolahanda.sch.id`, `SESSION_SECURE_COOKIE=true`, dan `CLOUDFLARE_TUNNEL_TOKEN=<token>` di `.env`.
+   - Muat ulang container `app` agar konfigurasi HTTPS terbaru ter-cache, lalu nyalakan tunnel terpisah:
+     ```bash
+     podman compose up -d app
+     podman compose -f compose.cloudflare.yml up -d
+     ```
+   - Untuk mematikan akses publik tunnel kapan saja tanpa menghentikan aplikasi lokal:
+     ```bash
+     podman compose -f compose.cloudflare.yml down
+     ```
+
+6. **Perintah bermanfaat (`podman compose` / `docker compose`)**
    - Lihat status & log: `podman compose ps` dan `podman compose logs -f app`
    - Export 14 QR Code kelas ke `./qr-codes-1080/`: `podman compose exec app php artisan phqrueue:export-qr`
    - Rebuild setelah update kode: `podman compose up -d --build`
