@@ -1,0 +1,103 @@
+services:
+  nginx:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: nginx
+    image: phqrueue-nginx:latest
+    container_name: phqrueue-nginx
+    restart: unless-stopped
+    ports:
+      - "${APP_PORT:-8080}:80"
+    volumes:
+      - phqrueue_storage:/var/www/html/storage/app/public:ro
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/up >/dev/null 2>&1 || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    depends_on:
+      app:
+        condition: service_healthy
+    networks:
+      - phqrueue_net
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: app
+    image: phqrueue-app:latest
+    container_name: phqrueue-app
+    restart: unless-stopped
+    environment:
+      APP_NAME: "${APP_NAME:-PHQrueue}"
+      APP_ENV: "${APP_ENV:-production}"
+      APP_DEBUG: "${APP_DEBUG:-false}"
+      APP_URL: "${APP_URL:-http://localhost:8080}"
+      APP_TIMEZONE: "${APP_TIMEZONE:-Asia/Jakarta}"
+      APP_LOCALE: "${APP_LOCALE:-id}"
+      APP_FALLBACK_LOCALE: "${APP_FALLBACK_LOCALE:-en}"
+      APP_KEY: "${APP_KEY:-}"
+      LOG_CHANNEL: "${LOG_CHANNEL:-stderr}"
+      LOG_LEVEL: "${LOG_LEVEL:-info}"
+      DB_CONNECTION: mysql
+      DB_HOST: "${DOCKER_DB_HOST:-db}"
+      DB_PORT: 3306
+      DB_DATABASE: "${DOCKER_DB_DATABASE:-phqrueue}"
+      DB_USERNAME: "${DOCKER_DB_USERNAME:-phqrueue}"
+      DB_PASSWORD: "${DOCKER_DB_PASSWORD:-phqrueue_secret}"
+      SESSION_DRIVER: "${SESSION_DRIVER:-database}"
+      SESSION_LIFETIME: "${SESSION_LIFETIME:-120}"
+      SESSION_SECURE_COOKIE: "${SESSION_SECURE_COOKIE:-false}"
+      CACHE_STORE: "${CACHE_STORE:-database}"
+      QUEUE_CONNECTION: "${QUEUE_CONNECTION:-sync}"
+      AUTO_MIGRATE: "${AUTO_MIGRATE:-true}"
+      AUTO_SEED_CLASSES: "${AUTO_SEED_CLASSES:-true}"
+    volumes:
+      - phqrueue_storage:/var/www/html/storage/app/public
+      - ./qr-codes-1080:/var/www/html/qr-codes-1080
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit(@fsockopen('127.0.0.1', 9000) ? 0 : 1);"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - phqrueue_net
+
+  db:
+    image: docker.io/library/mysql:8.4
+    container_name: phqrueue-db
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: "${DOCKER_DB_DATABASE:-phqrueue}"
+      MYSQL_USER: "${DOCKER_DB_USERNAME:-phqrueue}"
+      MYSQL_PASSWORD: "${DOCKER_DB_PASSWORD:-phqrueue_secret}"
+      MYSQL_ROOT_PASSWORD: "${DOCKER_DB_ROOT_PASSWORD:-root_secret}"
+      TZ: Asia/Jakarta
+    # Buka komentar di bawah jika ingin mengakses MySQL dari host (mis. DBeaver/TablePlus)
+    # ports:
+    #   - "127.0.0.1:3307:3306"
+    volumes:
+      - phqrueue_mysql:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    networks:
+      - phqrueue_net
+
+volumes:
+  phqrueue_mysql:
+  phqrueue_storage:
+
+networks:
+  phqrueue_net:
+    driver: bridge

@@ -126,6 +126,51 @@ Aplikasi web berbasis **Laravel** untuk sistem antrean pengambilan rapor wali mu
 
 ---
 
+## Deployment dengan Podman / Docker Compose
+
+Proyek ini sudah dilengkapi multi-stage `Dockerfile` dan `compose.yml` dengan arsitektur **3 container terpisah** yang kompatibel penuh dengan **Podman Compose** maupun **Docker Compose**:
+- **`nginx`** (`nginx:1.27-alpine`): web server + penyaji aset statis ter-bundle (`public/build`, `public/images`, `storage`) yang meneruskan PHP ke `app:9000`.
+- **`app`** (`php:8.4-fpm-bookworm`): aplikasi Laravel PHP-FPM lengkap dengan GD FreeType, DejaVu Fonts, Composer `--no-dev`, dan Bun/Vite build.
+- **`db`** (`mysql:8.4`): database MySQL dengan volume persisten & healthcheck.
+
+1. **Siapkan environment produksi**
+   ```bash
+   cp .env.docker.example .env
+   ```
+   Edit `.env` lalu atur `APP_URL`, `APP_PORT`, `DOCKER_DB_PASSWORD`, dan `DOCKER_DB_ROOT_PASSWORD`.
+
+   > **Pengguna Podman di Windows/macOS:** pastikan Podman Machine sedang berjalan terlebih dahulu:
+   > ```bash
+   > podman machine start
+   > ```
+
+2. **Build image & generate `APP_KEY`**
+   ```bash
+   podman compose build
+   podman compose run --rm --no-deps app php artisan key:generate --show
+   ```
+   *(Pengguna Docker cukup ganti `podman compose` menjadi `docker compose`.)*
+   Salin hasil `base64:...` ke variabel `APP_KEY=` di file `.env`.
+
+3. **Jalankan seluruh stack (Nginx + Laravel PHP-FPM + MySQL)**
+   ```bash
+   podman compose up -d
+   ```
+   Saat pertama kali menyala, entrypoint otomatis menunggu MySQL siap, membuat `storage:link`, menjalankan `migrate --force`, mengisi 14 kelas resmi (`SchoolClassSeeder` hanya jika tabel `classes` masih kosong), dan menjalankan `php artisan optimize`.
+
+4. **Buat akun Admin manual pertama kali**
+   ```bash
+   podman compose exec app php artisan tinker --execute="App\Models\Admin::create(['name' => 'Administrator PHQrueue', 'email' => 'admin@sekolahanda.sch.id', 'password' => 'password-kuat-anda']);"
+   ```
+
+5. **Perintah bermanfaat (`podman compose` / `docker compose`)**
+   - Lihat status & log: `podman compose ps` dan `podman compose logs -f app`
+   - Export 14 QR Code kelas ke `./qr-codes-1080/`: `podman compose exec app php artisan phqrueue:export-qr`
+   - Rebuild setelah update kode: `podman compose up -d --build`
+   - Hentikan stack (data MySQL & tiket PNG tetap aman di volume): `podman compose down`
+
+---
+
 ## Akses Aplikasi
 
 | Halaman | URL | Keterangan |
