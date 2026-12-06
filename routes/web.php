@@ -36,8 +36,14 @@ Route::middleware('service.enabled')->group(function () {
 
     // Pendaftaran & Login Wali Murid
     Route::middleware('guest:parent')->group(function () {
-        Route::get('/register', [ParentAuthController::class, 'showRegister'])->name('parent.register');
-        Route::post('/register', [ParentAuthController::class, 'register'])->name('parent.register.store');
+        Route::get('/registration-closed', function () {
+            return view('parent.registration-closed');
+        })->name('parent.registration.closed');
+
+        Route::middleware('registration.enabled')->group(function () {
+            Route::get('/register', [ParentAuthController::class, 'showRegister'])->name('parent.register');
+            Route::post('/register', [ParentAuthController::class, 'register'])->name('parent.register.store');
+        });
 
         Route::get('/login', [ParentAuthController::class, 'showLogin'])->name('parent.login');
         Route::post('/login', [ParentAuthController::class, 'login'])->name('parent.login.attempt');
@@ -64,6 +70,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::post('/logout', [AdminAuthController::class, 'logout'])->name('logout');
         Route::get('/', [AdminDashboardController::class, 'index'])->name('dashboard');
         Route::patch('/service-status', [AdminDashboardController::class, 'toggleService'])->name('service.toggle');
+        Route::patch('/registration-status', [AdminDashboardController::class, 'toggleRegistration'])->name('registration.toggle');
 
         // Kelola Wali Murid + Tambah, Edit, Hapus, Bulk Hapus & Reset Password Langsung tanpa Email Verifikasi
         Route::get('/parents', [AdminParentController::class, 'index'])->name('parents.index');

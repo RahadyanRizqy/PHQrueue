@@ -2,6 +2,8 @@
 
 namespace App\Providers;
 
+use App\Services\ServiceStatusService;
+use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -17,8 +19,10 @@ class AppServiceProvider extends ServiceProvider
     /**
      * Bootstrap any application services.
      */
-    public function boot(): void
+    public function boot(ServiceStatusService $serviceStatus): void
     {
-        //
+        View::composer(['layouts.app', 'welcome'], function ($view) use ($serviceStatus): void {
+            $view->with('registrationEnabled', $serviceStatus->isRegistrationEnabled());
+        });
     }
 }

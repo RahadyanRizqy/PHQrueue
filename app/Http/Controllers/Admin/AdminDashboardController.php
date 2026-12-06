@@ -34,6 +34,7 @@ class AdminDashboardController extends Controller
             ->get();
 
         $serviceEnabled = $this->serviceStatus->isEnabled();
+        $registrationEnabled = $this->serviceStatus->isRegistrationEnabled();
 
         return view('admin.dashboard', compact(
             'classes',
@@ -41,8 +42,26 @@ class AdminDashboardController extends Controller
             'totalParents',
             'totalQueues',
             'recentQueues',
-            'serviceEnabled'
+            'serviceEnabled',
+            'registrationEnabled'
         ));
+    }
+
+    public function toggleRegistration(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'enabled' => ['required', 'boolean'],
+        ]);
+
+        $enabled = (bool) $validated['enabled'];
+
+        $this->serviceStatus->setRegistrationEnabled($enabled);
+
+        return redirect()
+            ->route('admin.dashboard')
+            ->with('status', $enabled
+                ? 'Pendaftaran wali murid berhasil dibuka. Wali murid dapat membuat akun kembali.'
+                : 'Pendaftaran wali murid berhasil ditutup. Login dan layanan wali murid yang sudah terdaftar tetap aktif.');
     }
 
     public function toggleService(Request $request): JsonResponse|RedirectResponse

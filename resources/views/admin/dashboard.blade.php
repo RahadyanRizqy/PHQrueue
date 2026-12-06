@@ -121,6 +121,35 @@
     ></div>
 </div>
 
+<div class="mt-5 rounded-2xl border p-5 shadow-sm {{ $registrationEnabled ? 'border-blue-200 bg-white' : 'border-amber-300 bg-amber-50/70' }}">
+    <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div class="space-y-1.5">
+            <div class="flex flex-wrap items-center gap-2.5">
+                <h2 class="text-base font-bold text-slate-900">Pendaftaran Wali Murid</h2>
+                <span class="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-bold {{ $registrationEnabled ? 'border-blue-200 bg-blue-100 text-blue-800' : 'border-amber-200 bg-amber-100 text-amber-800' }}">
+                    <span class="h-2 w-2 rounded-full {{ $registrationEnabled ? 'bg-blue-500' : 'bg-amber-500' }}"></span>
+                    {{ $registrationEnabled ? 'Pendaftaran Dibuka' : 'Pendaftaran Ditutup' }}
+                </span>
+            </div>
+            <p class="text-sm text-slate-600">
+                @if ($registrationEnabled)
+                    Wali murid baru dapat membuka formulir dan membuat akun. Tutup saat batas pendaftaran berakhir; login dan antrean wali murid terdaftar tetap berjalan.
+                @else
+                    Formulir pendaftaran tertutup. Wali murid yang sudah memiliki akun tetap dapat login dan menggunakan layanan antrean.
+                @endif
+            </p>
+        </div>
+        <form method="POST" action="{{ route('admin.registration.toggle') }}" class="shrink-0">
+            @csrf
+            @method('PATCH')
+            <input type="hidden" name="enabled" value="{{ $registrationEnabled ? '0' : '1' }}">
+            <button type="submit" class="inline-flex items-center justify-center rounded-xl px-4 py-2.5 text-sm font-bold text-white shadow-sm transition focus:outline-none focus:ring-4 {{ $registrationEnabled ? 'bg-amber-600 hover:bg-amber-700 focus:ring-amber-200' : 'bg-blue-600 hover:bg-blue-700 focus:ring-blue-200' }}">
+                {{ $registrationEnabled ? 'Tutup pendaftaran' : 'Buka pendaftaran' }}
+            </button>
+        </form>
+    </div>
+</div>
+
 {{-- Kartu Statistik --}}
 <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
     <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">

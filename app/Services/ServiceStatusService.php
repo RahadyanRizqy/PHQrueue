@@ -16,6 +16,8 @@ class ServiceStatusService
 
     public const KEY_SESSION_EPOCH = 'parent_session_epoch';
 
+    public const KEY_REGISTRATION_ENABLED = 'parent_registration_enabled';
+
     public const SESSION_EPOCH_KEY = 'parent_session_epoch';
 
     public function isEnabled(): bool
@@ -46,6 +48,27 @@ class ServiceStatusService
         } catch (Throwable) {
             return 0;
         }
+    }
+
+    public function isRegistrationEnabled(): bool
+    {
+        try {
+            $value = AppSetting::query()
+                ->where('key', self::KEY_REGISTRATION_ENABLED)
+                ->value('value');
+
+            return $value === null || $value === '1';
+        } catch (Throwable) {
+            return true;
+        }
+    }
+
+    public function setRegistrationEnabled(bool $enabled): void
+    {
+        AppSetting::query()->updateOrCreate(
+            ['key' => self::KEY_REGISTRATION_ENABLED],
+            ['value' => $enabled ? '1' : '0']
+        );
     }
 
     public function setEnabled(bool $enabled, ?string $currentSessionId = null): void

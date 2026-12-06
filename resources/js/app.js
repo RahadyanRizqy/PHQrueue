@@ -1,6 +1,30 @@
 import { Html5Qrcode } from 'html5-qrcode';
 
 document.addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('[data-password-toggle]').forEach((toggle) => {
+        const passwordInput = document.getElementById(toggle.getAttribute('aria-controls'));
+        const showIcon = toggle.querySelector('[data-password-icon="show"]');
+        const hideIcon = toggle.querySelector('[data-password-icon="hide"]');
+        const toggleText = toggle.querySelector('[data-password-toggle-text]');
+
+        if (!(passwordInput instanceof HTMLInputElement)) {
+            return;
+        }
+
+        toggle.addEventListener('click', () => {
+            const isVisible = passwordInput.type === 'text';
+            passwordInput.type = isVisible ? 'password' : 'text';
+            toggle.setAttribute('aria-pressed', String(!isVisible));
+            toggle.setAttribute('aria-label', isVisible ? 'Tampilkan password' : 'Sembunyikan password');
+            showIcon?.classList.toggle('hidden', !isVisible);
+            hideIcon?.classList.toggle('hidden', isVisible);
+
+            if (toggleText) {
+                toggleText.textContent = isVisible ? 'Tampilkan password' : 'Sembunyikan password';
+            }
+        });
+    });
+
     const scannerRoot = document.getElementById('qr-scanner-root');
     if (!scannerRoot) {
         return;

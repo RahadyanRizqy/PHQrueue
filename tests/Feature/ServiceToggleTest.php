@@ -230,4 +230,66 @@ class ServiceToggleTest extends TestCase
         $this->assertAuthenticated('admin');
         $this->assertGuest('parent');
     }
+
+    public function test_admin_can_close_registration_without_affecting_login_or_parent_service(): void
+    {
+        $admin = $this->createTestAdmin();
+        $class2A = SchoolClass::where('class_name', '2A')->firstOrFail();
+        $parent = ParentUser::create([
+            'parent_name' => 'Siti Rahma',
+            'child_name' => 'Budi Santoso',
+            'phone_num' => '081298765432',
+            'email' => 'siti@example.com',
+            'password' => '123456',
+            'class_id' => $class2A->id,
+        ]);
+
+        $this->actingAs($admin, 'admin')
+            ->patch(route('admin.registration.toggle'), ['enabled' => 0])
+            ->assertRedirect(route('admin.dashboard'))
+            ->assertSessionHas('status');
+
+        $this->assertTrue(app(ServiceStatusService::class)->isEnabled());
+        $this->assertFalse(app(ServiceStatusService::class)->isRegistrationEnabled());
+
+        $this->actingAs($admin, 'admin')
+            ->get(route('admin.dashboard'))
+            ->assertOk()
+            ->assertSee('Pendaftaran Ditutup')
+            ->assertSee('Buka pendaftaran');
+
+        $this->get(route('home'))
+            ->assertOk()
+            ->assertSee('Pendaftaran telah ditutup')
+            ->assertSee('Pendaftaran tidak tersedia');
+
+        $this->get(route('parent.register'))
+            ->assertRedirect(route('parent.login'))
+            ->assertSessionHas('status', 'Masa pendaftaran wali murid sudah berakhir. Silakan login bila sudah memiliki akun.');
+
+        $this->post(route('parent.register.store'), [
+            'parent_name' => 'Budi Santoso',
+            'child_name' => 'Andi Santoso',
+            'class_id' => $class2A->id,
+            'phone_num' => '081234567890',
+            'email' => 'budi@example.com',
+            'password' => '123456',
+        ])->assertRedirect(route('parent.login'))
+            ->assertSessionHas('status', 'Masa pendaftaran wali murid sudah berakhir. Silakan login bila sudah memiliki akun.');
+
+        $this->assertDatabaseCount('parents', 1);
+
+        $this->post(route('parent.login.attempt'), [
+            'email' => $parent->email,
+            'password' => '123456',
+        ])->assertRedirect(route('parent.dashboard'));
+
+        $this->post(route('parent.logout'))->assertRedirect(route('parent.login'));
+
+        $this->actingAs($admin, 'admin')
+            ->patch(route('admin.registration.toggle'), ['enabled' => 1])
+            ->assertRedirect(route('admin.dashboard'));
+
+        $this->get(route('parent.register'))->assertOk();
+    }
 }

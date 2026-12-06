@@ -35,9 +35,11 @@
                         </button>
                     </form>
                 @else
-                    <a href="{{ route('parent.register') }}" class="px-3 py-1.5 rounded-lg text-slate-700 hover:bg-slate-100 font-medium transition">
-                        Daftar
-                    </a>
+                    @if ($registrationEnabled)
+                        <a href="{{ route('parent.register') }}" class="px-3 py-1.5 rounded-lg text-slate-700 hover:bg-slate-100 font-medium transition">
+                            Daftar
+                        </a>
+                    @endif
                     <a href="{{ route('parent.login') }}" class="px-3.5 py-1.5 rounded-lg bg-blue-600 text-white hover:bg-blue-700 font-medium transition">
                         Login
                     </a>
