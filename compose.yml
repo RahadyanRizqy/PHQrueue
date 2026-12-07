@@ -8,8 +8,8 @@ services:
     container_name: phqrueue-nginx
     restart: unless-stopped
     ports:
-      # Untuk VPS publik yang hanya diakses lewat Cloudflare Tunnel, bisa diganti ke "127.0.0.1:${APP_PORT:-8080}:80"
-      - "${APP_PORT:-8080}:80"
+      # Bind ke 0.0.0.0 (semua interface/IP) agar bisa diakses dari semua IP & Cloudflare Tunnel
+      - "0.0.0.0:${APP_PORT:-8080}:80"
     volumes:
       - phqrueue_storage:/var/www/html/storage/app/public:ro
     healthcheck:
@@ -97,7 +97,9 @@ services:
 
 volumes:
   phqrueue_mysql:
+    name: phqrueue_mysql
   phqrueue_storage:
+    name: phqrueue_storage
 
 networks:
   phqrueue_net:

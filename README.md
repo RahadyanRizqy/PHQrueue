@@ -164,9 +164,9 @@ Proyek ini sudah dilengkapi multi-stage `Dockerfile` dan `compose.yml` dengan ar
    ```
 
 5. **Aktifkan Cloudflare Tunnel secara terpisah (opsional, setelah admin siap)**
-   Setelah aplikasi berjalan normal dan akun admin selesai dibuat, publikasikan secara aman dengan HTTPS lewat container `cloudflared` terpisah yang otomatis bergabung ke network `phqrueue_net` yang sama:
-   - Di **Cloudflare Zero Trust Dashboard → Networks → Tunnels**, buat tunnel dan arahkan **Public Hostname** (misal `phqrueue.sekolahanda.sch.id`) ke service `http://phqrueue-nginx:80`.
-   - Isi `APP_URL=https://phqrueue.sekolahanda.sch.id`, `SESSION_SECURE_COOKIE=true`, dan `CLOUDFLARE_TUNNEL_TOKEN=<token>` di `.env`.
+   Setelah aplikasi berjalan normal dan akun admin selesai dibuat, publikasikan secara aman dengan HTTPS lewat container `cloudflared` (`network_mode: host`):
+   - Di **Cloudflare Zero Trust Dashboard → Networks → Tunnels**, buat tunnel dan arahkan **Public Hostname** (misal `phqrueue.sekolahanda.sch.id`) ke service `http://localhost:8080` (sesuai `APP_PORT` di `.env`).
+   - Isi `APP_URL=https://phqrueue.sekolahanda.sch.id` dan `CLOUDFLARE_TUNNEL_TOKEN=<token>` di `.env` (atur `SESSION_SECURE_COOKIE=true` jika hanya diakses lewat HTTPS).
    - Muat ulang container `app` agar konfigurasi HTTPS terbaru ter-cache, lalu nyalakan tunnel terpisah:
      ```bash
      podman compose up -d app
@@ -177,10 +177,30 @@ Proyek ini sudah dilengkapi multi-stage `Dockerfile` dan `compose.yml` dengan ar
      podman compose -f compose.cloudflare.yml down
      ```
 
-6. **Perintah bermanfaat (`podman compose` / `docker compose`)**
+6. **Skrip Rebuild & Deploy Otomatis (Podman / Docker Compose)**
+   Tersedia skrip siap pakai yang otomatis mendeteksi `podman` atau `docker`, membuat `APP_KEY` jika belum terisi, membangun ulang image (`app` & `nginx`), membersihkan rule NAT stale Podman, menyalakan ulang stack (otomatis mengaktifkan Cloudflare Tunnel jika `CLOUDFLARE_TUNNEL_TOKEN` terisi di `.env`), serta mengecek endpoint `/up`:
+   - **Windows (PowerShell):**
+     ```powershell
+     .\docker\deploy.ps1                  # Rebuild & deploy (auto Cloudflare jika token terisi)
+     .\docker\deploy.ps1 -NoCache         # Rebuild penuh tanpa cache lalu deploy
+     .\docker\deploy.ps1 -SkipBuild       # Redeploy cepat tanpa rebuild image
+     .\docker\deploy.ps1 -NoCloudflare    # Deploy lokal saja tanpa Cloudflare Tunnel
+     .\docker\deploy.ps1 -Down            # Hentikan seluruh stack (data volume tetap aman)
+     ```
+   - **Linux / macOS / WSL (Bash):**
+     ```bash
+     chmod +x docker/deploy.sh
+     ./docker/deploy.sh                   # Rebuild & deploy (auto Cloudflare jika token terisi)
+     ./docker/deploy.sh --no-cache        # Rebuild penuh tanpa cache lalu deploy
+     ./docker/deploy.sh --skip-build      # Redeploy cepat tanpa rebuild image
+     ./docker/deploy.sh --no-cloudflare   # Deploy lokal saja tanpa Cloudflare Tunnel
+     ./docker/deploy.sh --down            # Hentikan seluruh stack (data volume tetap aman)
+     ```
+
+7. **Perintah bermanfaat (`podman compose` / `docker compose`)**
    - Lihat status & log: `podman compose ps` dan `podman compose logs -f app`
    - Export 14 QR Code kelas ke `./qr-codes-1080/`: `podman compose exec app php artisan phqrueue:export-qr`
-   - Rebuild setelah update kode: `podman compose up -d --build`
+   - Rebuild manual setelah update kode: `podman compose up -d --build`
    - Hentikan stack (data MySQL & tiket PNG tetap aman di volume): `podman compose down`
 
 ---
