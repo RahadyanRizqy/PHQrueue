@@ -8,6 +8,7 @@ use App\Models\SchoolClass;
 use App\Services\QueueService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -99,6 +100,131 @@ class AdminParentController extends Controller
             $parent->email,
             $validated['new_password']
         ));
+    }
+
+    public function import(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'csv_file' => ['required', 'file', 'mimes:csv,txt', 'max:10240'],
+        ], [
+            'csv_file.required' => 'Pilih file CSV yang akan diimpor.',
+            'csv_file.mimes' => 'File harus berformat CSV.',
+            'csv_file.max' => 'Ukuran file CSV maksimal 10 MB.',
+        ]);
+
+        $handle = fopen($validated['csv_file']->getRealPath(), 'r');
+
+        if ($handle === false) {
+            return back()->withErrors(['csv_file' => 'File CSV tidak dapat dibaca.']);
+        }
+
+        $headers = fgetcsv($handle);
+        $expectedHeaders = ['parent name', 'child name', 'class of their child', 'phone num', 'email', 'password'];
+        $normalizedHeaders = is_array($headers)
+            ? array_map(static fn (?string $header): string => strtolower(trim((string) $header)), $headers)
+            : [];
+
+        if (isset($normalizedHeaders[0])) {
+            $normalizedHeaders[0] = preg_replace('/^\\xEF\\xBB\\xBF/', '', $normalizedHeaders[0]) ?? $normalizedHeaders[0];
+        }
+
+        if ($normalizedHeaders !== $expectedHeaders) {
+            fclose($handle);
+
+            return back()->withErrors([
+                'csv_file' => 'Header CSV harus berurutan: parent name, child name, class of their child, phone num, email, password.',
+            ]);
+        }
+
+        $classes = SchoolClass::query()->pluck('id', 'class_name');
+        $existingEmails = ParentUser::query()->pluck('email')->mapWithKeys(
+            static fn (string $email): array => [strtolower($email) => true]
+        )->all();
+        $seenEmails = [];
+        $parents = [];
+        $errors = [];
+        $rowNumber = 1;
+
+        while (($row = fgetcsv($handle)) !== false) {
+            $rowNumber++;
+
+            if ($row === [null] || $row === []) {
+                continue;
+            }
+
+            if (count($row) !== count($expectedHeaders)) {
+                $errors[] = "Baris {$rowNumber}: jumlah kolom tidak sesuai.";
+
+                continue;
+            }
+
+            [$parentName, $childName, $className, $phoneNumber, $email, $password] = array_map(
+                static fn (?string $value): string => trim((string) $value),
+                $row
+            );
+            $email = strtolower($email);
+            $className = strtoupper($className);
+
+            $validator = validator([
+                'parent_name' => $parentName,
+                'child_name' => $childName,
+                'phone_num' => $phoneNumber,
+                'email' => $email,
+                'password' => $password,
+            ], [
+                'parent_name' => ['required', 'string', 'max:255'],
+                'child_name' => ['required', 'string', 'max:255'],
+                'phone_num' => ['required', 'string', 'max:30'],
+                'email' => ['required', 'email', 'max:255'],
+                'password' => ['required', 'string', 'min:6', 'max:100'],
+            ]);
+
+            if ($validator->fails()) {
+                $errors[] = "Baris {$rowNumber}: ".implode(' ', $validator->errors()->all());
+
+                continue;
+            }
+
+            if (! $classes->has($className)) {
+                $errors[] = "Baris {$rowNumber}: kelas \"{$className}\" tidak ditemukan.";
+
+                continue;
+            }
+
+            if (isset($existingEmails[$email]) || isset($seenEmails[$email])) {
+                $errors[] = "Baris {$rowNumber}: email \"{$email}\" sudah terdaftar atau duplikat.";
+
+                continue;
+            }
+
+            $seenEmails[$email] = true;
+            $parents[] = [
+                'parent_name' => $parentName,
+                'child_name' => $childName,
+                'phone_num' => $phoneNumber,
+                'email' => $email,
+                'password' => $password,
+                'class_id' => $classes[$className],
+            ];
+        }
+
+        fclose($handle);
+
+        if ($rowNumber === 1) {
+            $errors[] = 'CSV tidak berisi data parent.';
+        }
+
+        if ($errors !== []) {
+            return back()->withErrors(['csv_file' => implode(' ', $errors)]);
+        }
+
+        DB::transaction(function () use ($parents): void {
+            foreach ($parents as $parent) {
+                ParentUser::create($parent);
+            }
+        });
+
+        return back()->with('status', count($parents).' akun wali murid berhasil diimpor.');
     }
 
     public function update(Request $request, ParentUser $parent): RedirectResponse

@@ -75,6 +75,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
         // Kelola Wali Murid + Tambah, Edit, Hapus, Bulk Hapus & Reset Password Langsung tanpa Email Verifikasi
         Route::get('/parents', [AdminParentController::class, 'index'])->name('parents.index');
         Route::post('/parents', [AdminParentController::class, 'store'])->name('parents.store');
+        Route::post('/parents/import', [AdminParentController::class, 'import'])->name('parents.import');
         Route::delete('/parents/bulk-selected', [AdminParentController::class, 'destroySelected'])->name('parents.destroy-selected');
         Route::delete('/parents/bulk-all', [AdminParentController::class, 'destroyAll'])->name('parents.destroy-all');
         Route::patch('/parents/{parent}/reset-password', [AdminParentController::class, 'resetPassword'])->name('parents.reset-password');

@@ -18,6 +18,29 @@
     </div>
 </div>
 
+<section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+    <div class="max-w-2xl">
+        <h2 class="text-base font-bold text-slate-900">Impor Data Wali Murid dari CSV</h2>
+        <p class="mt-1 text-sm text-slate-600">
+            Unggah CSV berisi nama wali, nama anak, kelas, nomor HP, email, dan password. Nama kelas harus sesuai dengan kelas yang sudah terdaftar (contoh: 1A).
+        </p>
+        <p class="mt-2 text-xs text-slate-500">
+            Urutan header wajib: <code>parent name, child name, class of their child, phone num, email, password</code>. Baris kosong dilewati; jika ada baris tidak valid atau email duplikat, seluruh impor dibatalkan.
+        </p>
+        <form method="POST" action="{{ route('admin.parents.import') }}" enctype="multipart/form-data" class="mt-4 space-y-3">
+            @csrf
+            <label for="csv_file" class="block text-sm font-semibold text-slate-700">File CSV</label>
+            <input id="csv_file" name="csv_file" type="file" accept=".csv,text/csv" required class="block w-full rounded-xl border border-slate-300 text-sm text-slate-700 file:mr-4 file:rounded-l-xl file:border-0 file:bg-slate-100 file:px-4 file:py-2.5 file:text-sm file:font-semibold file:text-slate-700 hover:file:bg-slate-200">
+            @error('csv_file')
+                <p class="text-sm text-rose-700">{{ $message }}</p>
+            @enderror
+            <button type="submit" class="inline-flex items-center justify-center rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-blue-700 focus:outline-none focus:ring-4 focus:ring-blue-200">
+                Impor Akun Parent
+            </button>
+        </form>
+    </div>
+</section>
+
 {{-- Kontrol Switch Layanan PHQrueue (Enable / Disable Portal Wali Murid) --}}
 <div
     id="service-control-card"
