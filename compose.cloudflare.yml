@@ -3,7 +3,12 @@ services:
     image: docker.io/cloudflare/cloudflared:latest
     container_name: phqrueue-cloudflared
     restart: unless-stopped
-    network_mode: host
-    command: tunnel --no-autoupdate run
+    networks:
+      - phqrueue_net
+    depends_on:
+      - nginx
+    command: tunnel --config /etc/cloudflared/config.yml --protocol http2 --no-autoupdate run
     environment:
       TUNNEL_TOKEN: "${CLOUDFLARE_TUNNEL_TOKEN:-}"
+    volumes:
+      - ./docker/cloudflared:/etc/cloudflared:ro

@@ -1,0 +1,9 @@
+tunnel: ebc6e3b7-7e9b-41ec-8e6f-4f057270d449
+credentials-file: /etc/cloudflared/credentials.json
+protocol: http2
+no-autoupdate: true
+ingress:
+  - hostname: phqrueue.riz.dpdns.org
+    service: http://nginx:80
+  - service: http_status:404
+

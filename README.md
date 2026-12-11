@@ -8,4 +8,4 @@
 
 Dengan rasa terima kasih,
 
-**Tim PHQrueue**
+**Rahadyan Rizqy**
